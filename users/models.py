@@ -5,7 +5,7 @@ from django.db import models
 from django.utils import timezone
 
 from users.utils import create_avatar
-from users.validators import validate_github_url
+from team_finder.validators import validate_github_url
 
 
 class UserManager(BaseUserManager):

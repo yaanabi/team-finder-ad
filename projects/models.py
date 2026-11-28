@@ -1,5 +1,7 @@
 from django.db import models
 
+from team_finder.validators import validate_github_url
+
 
 class Skill(models.Model):
     name = models.CharField("Название навыка", max_length=124, unique=True)
@@ -27,7 +29,11 @@ class Project(models.Model):
         verbose_name="Автор",
     )
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
-    github_url = models.URLField("GitHub", blank=True)
+    github_url = models.URLField(
+        "GitHub",
+        blank=True,
+        validators=[validate_github_url],
+    )
     status = models.CharField(
         "Статус", max_length=6, choices=ProjectStatuses, default=ProjectStatuses.OPEN,
     )

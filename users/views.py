@@ -27,7 +27,7 @@ class UserLoginView(LoginView):
     redirect_authenticated_user = True
 
     def get_default_redirect_url(self):
-        return reverse("users:detail", kwargs={"pk": self.request.user.pk})
+        return reverse("projects:list")
 
 
 class UserLogoutView(View):
@@ -38,7 +38,7 @@ class UserLogoutView(View):
 
     def get(self, request, *args, **kwargs):
         logout(request)
-        return redirect("users:list")
+        return redirect("projects:list")
 
 
 class UserListView(ListView):
