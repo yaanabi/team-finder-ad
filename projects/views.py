@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.http import JsonResponse
@@ -8,8 +10,8 @@ from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
-from .forms import ProjectForm
-from .models import Project
+from .forms import ProjectForm, SkillAddForm
+from .models import Project, Skill
 
 
 class ProjectListView(ListView):
@@ -21,10 +23,21 @@ class ProjectListView(ListView):
 
     def get_queryset(self):
         # от n+1 в шаблонах
-        return (
+        queryset =  (
             Project.objects.select_related("owner")
             .prefetch_related("participants")
         )
+        skill = self.request.GET.get("skill", "")
+        if skill:
+            queryset = queryset.filter(skills__name=skill)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["all_skills"] = Skill.objects.values_list("name", flat=True)
+        context["active_skill"] = self.request.GET.get("skill", "")
+        return context
+
 
 # Иногда у меня падала ошибка с csrf токеном, т.к POST запросы в js отправляются и ожидают токен
 # поэтому на всякий всегда буду отправлять csrf token
@@ -139,3 +152,100 @@ class ProjectParticipationView(JsonLoginRequiredMixin, View):
             "participant": not is_participant,
             "participants_count": project.participants.count(),
         })
+
+
+class SkillListView(View):
+    http_method_names = ["get"]
+
+    def get(self, request):
+        skill_name = request.GET.get("q", "")
+        skills = (
+            Skill.objects.filter(
+                name__istartswith=skill_name
+            ).values("id", "name")[:10]
+        )
+        return JsonResponse(list(skills), safe=False)
+
+
+class ProjectSkillAddView(JsonLoginRequiredMixin, View):
+    """Добавление навыка к проекту."""
+
+    http_method_names = ["post"]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        # for update тут для избежания гонки при добавлении навыка
+        # джанго в m2m не добавляет конечно связь если она уже есть, но мне надо возвращать
+        # added в ответе, пришлось добавить блокировку
+        project = get_object_or_404(
+            Project.objects.select_for_update(),
+            pk=pk,
+        )
+
+        if project.owner_id != request.user.pk:
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "error": "Изменять навыки может только автор проекта.",
+                },
+                status=403,
+            )
+
+        try:
+            data = json.loads(request.body)
+        except ValueError:
+            return JsonResponse(
+                {"status": "error", "error": "Некорректный JSON."},
+                status=400,
+            )
+
+        if not isinstance(data, dict):
+            return JsonResponse(
+                {"status": "error", "error": "Ожидается JSON-объект."},
+                status=400,
+            )
+
+        form = SkillAddForm(data)
+        if not form.is_valid():
+            return JsonResponse(
+                {"status": "error", "errors": form.errors},
+                status=400,
+            )
+
+        skill_id = form.cleaned_data["skill_id"]
+
+        if skill_id:
+            skill = get_object_or_404(Skill, pk=skill_id)
+            created = False
+        else:
+            skill, created = Skill.objects.get_or_create(
+                name=form.cleaned_data["name"],
+            )
+
+        added = not project.skills.filter(pk=skill.pk).exists()
+        if added:
+            project.skills.add(skill)
+
+        return JsonResponse({
+            "skill_id": skill.pk,
+            "created": created,
+            "added": added,
+            "id": skill.pk,
+            "name": skill.name,
+        })
+
+
+class ProjectSkillRemoveView(JsonLoginRequiredMixin, View):
+    http_method_names = ["post"]
+
+    @transaction.atomic
+    def post(self, request, pk, skill_id):
+        project = get_object_or_404(Project.objects.select_for_update(), pk=pk)
+        if project.owner_id != request.user.pk:
+            return JsonResponse(
+                {"status": "error", "error": "Изменять навыки может только автор проекта."},
+                status=403,
+            )
+        skill = get_object_or_404(project.skills, pk=skill_id)
+        project.skills.remove(skill)
+        return JsonResponse({"status": "ok"})

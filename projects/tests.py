@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Project
+from .models import Project, Skill
 
 User = get_user_model()
 
@@ -161,3 +161,94 @@ class ProjectTests(TestCase):
         self.assertFalse(
             self.project.participants.filter(pk=self.user.pk).exists()
         )
+
+    def test_skill_search(self):
+        skills = []
+        for number in range(10, -1, -1):
+            skill = Skill.objects.create(name=f"Python {number:02}")
+            skills.append({"id": skill.pk, "name": skill.name})
+        Skill.objects.create(name="Django")
+
+        response = self.client.get(reverse("projects:skills"), {"q": "python"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), list(reversed(skills))[:10])
+
+    def test_add_skill_to_project(self):
+        self.client.force_login(self.owner)
+        url = reverse("projects:skill_add", kwargs={"pk": self.project.pk})
+
+        response = self.client.post(
+            url, {"name": "Python"}, content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        skill = Skill.objects.get(name="Python")
+        self.assertEqual(response.json()["skill_id"], skill.pk)
+        self.assertTrue(response.json()["created"])
+        self.assertTrue(response.json()["added"])
+        self.assertTrue(self.project.skills.filter(pk=skill.pk).exists())
+
+        response = self.client.post(
+            url, {"skill_id": skill.pk}, content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["created"])
+        self.assertFalse(response.json()["added"])
+        self.assertEqual(Skill.objects.filter(name="Python").count(), 1)
+        self.assertEqual(self.project.skills.count(), 1)
+
+    def test_remove_skill_from_project(self):
+        self.client.force_login(self.owner)
+        skill = Skill.objects.create(name="Python")
+        self.project.skills.add(skill)
+
+        response = self.client.post(
+            reverse(
+                "projects:skill_remove",
+                kwargs={"pk": self.project.pk, "skill_id": skill.pk},
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.project.skills.filter(pk=skill.pk).exists())
+        self.assertTrue(Skill.objects.filter(pk=skill.pk).exists())
+
+    def test_change_project_skills_by_another_user(self):
+        self.client.force_login(self.user)
+        skill = Skill.objects.create(name="Python")
+        self.project.skills.add(skill)
+
+        response = self.client.post(
+            reverse("projects:skill_add", kwargs={"pk": self.project.pk}),
+            {"name": "Rust"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Skill.objects.filter(name="Rust").exists())
+        self.assertQuerySetEqual(self.project.skills.all(), [skill])
+
+        response = self.client.post(
+            reverse(
+                "projects:skill_remove",
+                kwargs={"pk": self.project.pk, "skill_id": skill.pk},
+            ),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertQuerySetEqual(self.project.skills.all(), [skill])
+        self.assertTrue(Skill.objects.filter(pk=skill.pk).exists())
+
+    def test_filter_projects_by_skill(self):
+        skill = Skill.objects.create(name="Python")
+        self.project.skills.add(skill)
+        other_project = Project.objects.create(name="Другой проект", owner=self.user)
+        other_project.skills.add(Skill.objects.create(name="Python REST"))
+
+        response = self.client.get(reverse("projects:list"), {"skill": "Python"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertQuerySetEqual(response.context["projects"], [self.project])
+        self.assertEqual(response.context["active_skill"], "Python")

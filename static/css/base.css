@@ -108,3 +108,13 @@ span svg {
 .black-button-share svg {
     margin: 0;
 }
+
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}

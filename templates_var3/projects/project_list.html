@@ -22,13 +22,15 @@
         <span class="filter-label">Фильтр по необходимым навыкам:</span>
         <div class="filter-chips">
             {% for skill in all_skills %}
-            <a href="?skill={{ skill }}"
-               class="filter-chip {% if active_skill == skill %}active{% endif %}">
-                {{ skill }}
-            </a>
+                <a href="{% querystring skill=skill page=None %}"
+                   class="filter-chip {% if active_skill == skill %}active{% endif %}">
+                    {{ skill }}
+                </a>
             {% endfor %}
             {% if active_skill %}
-            <a href="/projects/list" class="filter-reset">Сбросить</a>
+                <a href="{% querystring skill=None page=None %}" class="filter-reset">
+                    Сбросить
+                </a>
             {% endif %}
         </div>
     </div>
@@ -40,28 +42,7 @@
         {% include 'includes/empty-project-card.html' with empty_title="Пока нет проектов" empty_message="Создавайте проекты и делитесь ими с другими пользователями!" button_link="/projects/create-project" button_text="+ Создать проект" %}
         {% endfor %}
     </div>
-<!--  Пагинация  -->
-    {% if is_paginated %}
-        <div>
-            {% if page_obj.has_previous %}
-                <a href="?page=1">Первая</a>
-                <a href="?page={{ page_obj.previous_page_number }}">
-                    Назад
-                </a>
-            {% endif %}
-
-            <span>
-                Страница {{ page_obj.number }} из {{ paginator.num_pages }}
-            </span>
-
-            {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}">
-                    Вперёд
-                </a>
-                <a href="?page={{ paginator.num_pages }}">Последняя</a>
-            {% endif %}
-        </div>
-    {% endif %}
+    {% include 'includes/pagination.html' %}
     {% include 'includes/project-fav-toggle.js' %}
 </div>
 
