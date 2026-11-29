@@ -5,8 +5,8 @@ from django.db import models
 from django.utils import timezone
 
 from team_finder.constants import ABOUT_MAX_LENGTH, PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH
-from users.utils import create_avatar
 from team_finder.validators import validate_github_url
+from users.utils import create_avatar
 
 
 class UserManager(BaseUserManager):

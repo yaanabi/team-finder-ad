@@ -1,10 +1,7 @@
 from django.db import models
 
-from team_finder.constants import (
-    PROJECT_NAME_MAX_LENGTH,
-    PROJECT_STATUS_MAX_LENGTH,
-    SKILL_NAME_MAX_LENGTH,
-)
+from team_finder.constants import (PROJECT_NAME_MAX_LENGTH, PROJECT_STATUS_MAX_LENGTH,
+                                   SKILL_NAME_MAX_LENGTH)
 from team_finder.validators import validate_github_url
 
 

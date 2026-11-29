@@ -11,10 +11,9 @@ from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from projects.forms import ProjectForm, SkillAddForm
+from projects.models import Project, Skill
 from team_finder.constants import PAGE_SIZE, SKILL_SUGGESTIONS_LIMIT
-
-from .forms import ProjectForm, SkillAddForm
-from .models import Project, Skill
 
 
 class ProjectListView(ListView):

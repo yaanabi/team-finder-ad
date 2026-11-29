@@ -7,9 +7,8 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from team_finder.constants import PAGE_SIZE
-
-from .forms import LoginForm, ProfileForm, UserCreationForm
-from .models import User
+from users.forms import LoginForm, ProfileForm, UserCreationForm
+from users.models import User
 
 
 class RegisterView(CreateView):

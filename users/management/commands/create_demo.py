@@ -3,7 +3,6 @@ from django.core.management.base import BaseCommand, CommandError
 
 from projects.models import Project
 
-
 DEMO_USERS = [
     ("Анна", "Иванова", "Планировщик задач"),
     ("Иван", "Петров", "Каталог настольных игр"),

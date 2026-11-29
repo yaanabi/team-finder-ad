@@ -4,9 +4,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from projects.models import Project, Skill
 from team_finder.constants import SKILL_SUGGESTIONS_LIMIT
-
-from .models import Project, Skill
 
 User = get_user_model()
 

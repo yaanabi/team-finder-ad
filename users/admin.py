@@ -1,8 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .forms import AdminUserChangeForm, UserCreationForm
-from .models import User
+from users.forms import AdminUserChangeForm, UserCreationForm
+from users.models import User
 
 
 @admin.register(User)

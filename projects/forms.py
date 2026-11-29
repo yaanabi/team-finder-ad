@@ -1,8 +1,7 @@
 from django import forms
 
+from projects.models import Project
 from team_finder.constants import SKILL_NAME_MAX_LENGTH
-
-from .models import Project
 
 
 class ProjectForm(forms.ModelForm):
