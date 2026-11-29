@@ -4,6 +4,7 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
+from team_finder.constants import ABOUT_MAX_LENGTH, PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH
 from users.utils import create_avatar
 from team_finder.validators import validate_github_url
 
@@ -28,10 +29,10 @@ class UserManager(BaseUserManager):
 
 class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField("Email", unique=True)
-    name = models.CharField("Имя", max_length=124)
-    surname = models.CharField("Фамилия", max_length=124)
+    name = models.CharField("Имя", max_length=USER_NAME_MAX_LENGTH)
+    surname = models.CharField("Фамилия", max_length=USER_NAME_MAX_LENGTH)
     avatar = models.ImageField("Аватар", upload_to="avatars/", blank=True)
-    phone = models.CharField("Телефон", max_length=12, unique=True, validators=[
+    phone = models.CharField("Телефон", max_length=PHONE_MAX_LENGTH, unique=True, validators=[
         RegexValidator(
             regex=r"\A(?:8|\+7)[0-9]{10}\Z",
             message="Введите номер телефона в формате 8XXXXXXXXXX или +7XXXXXXXXXX.",
@@ -42,7 +43,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         validators=[validate_github_url],
     )
-    about = models.TextField("О себе", max_length=256, blank=True)
+    about = models.TextField("О себе", max_length=ABOUT_MAX_LENGTH, blank=True)
     is_active = models.BooleanField("Активен", default=True)
     is_staff = models.BooleanField("Доступ в админку", default=False)
     date_joined = models.DateTimeField("Дата регистрации", default=timezone.now)

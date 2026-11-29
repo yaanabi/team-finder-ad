@@ -1,5 +1,7 @@
 from django import forms
 
+from team_finder.constants import SKILL_NAME_MAX_LENGTH
+
 from .models import Project
 
 
@@ -12,7 +14,7 @@ class ProjectForm(forms.ModelForm):
 
 class SkillAddForm(forms.Form):
     skill_id = forms.IntegerField(required=False)
-    name = forms.CharField(required=False, max_length=124)
+    name = forms.CharField(required=False, max_length=SKILL_NAME_MAX_LENGTH)
 
     def clean_name(self):
         if self.data.get("name") is not None and not isinstance(self.data["name"], str):

@@ -1,10 +1,15 @@
 from django.db import models
 
+from team_finder.constants import (
+    PROJECT_NAME_MAX_LENGTH,
+    PROJECT_STATUS_MAX_LENGTH,
+    SKILL_NAME_MAX_LENGTH,
+)
 from team_finder.validators import validate_github_url
 
 
 class Skill(models.Model):
-    name = models.CharField("Название навыка", max_length=124, unique=True)
+    name = models.CharField("Название навыка", max_length=SKILL_NAME_MAX_LENGTH, unique=True)
 
     class Meta:
         verbose_name = "Навык"
@@ -20,7 +25,7 @@ class Project(models.Model):
         OPEN = "open", "Открыт"
         CLOSED = "closed", "Закрыт"
 
-    name = models.CharField("Название", max_length=200)
+    name = models.CharField("Название", max_length=PROJECT_NAME_MAX_LENGTH)
     description = models.TextField("Описание", blank=True)
     owner = models.ForeignKey(
         "users.User",
@@ -35,7 +40,10 @@ class Project(models.Model):
         validators=[validate_github_url],
     )
     status = models.CharField(
-        "Статус", max_length=6, choices=ProjectStatuses, default=ProjectStatuses.OPEN,
+        "Статус",
+        max_length=PROJECT_STATUS_MAX_LENGTH,
+        choices=ProjectStatuses,
+        default=ProjectStatuses.OPEN,
     )
     participants = models.ManyToManyField(
         "users.User",
