@@ -1,4 +1,4 @@
-from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin
 from django.core.validators import RegexValidator
 from django.db import models
@@ -6,26 +6,8 @@ from django.utils import timezone
 
 from team_finder.constants import ABOUT_MAX_LENGTH, PHONE_MAX_LENGTH, USER_NAME_MAX_LENGTH
 from team_finder.validators import validate_github_url
+from users.managers import UserManager
 from users.utils import create_avatar
-
-
-class UserManager(BaseUserManager):
-    """Менеджер для создания пользователей через email."""
-
-    def create_user(self, email, password=None, **extra_fields):
-        user = self.model(email=self.normalize_email(email), **extra_fields)
-        user.set_password(password)
-        # для вызова clean модели(там приводится телефон к единому формату)
-        user.full_clean()
-        user.save()
-        return user
-
-    def create_superuser(self, email, password=None, **extra_fields):
-        extra_fields.setdefault("is_staff", True)
-        extra_fields.setdefault("is_superuser", True)
-        extra_fields.setdefault("is_active", True)
-        return self.create_user(email, password, **extra_fields)
-
 
 
 class User(AbstractBaseUser, PermissionsMixin):

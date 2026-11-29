@@ -5,20 +5,23 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from PIL import Image, ImageDraw, ImageFont
 
+from team_finder.constants import AVATAR_ANCHOR, AVATAR_FONT_SCALE, AVATAR_SIZE
+
 
 def create_avatar(name):
-    image = Image.new("RGB", (256, 256), color="lightblue")
+    image = Image.new("RGB", AVATAR_SIZE, color="lightblue")
 
     font_path = (
         settings.BASE_DIR /
         "static" /
         "fonts" / "Neue_Haas_Grotesk_Display_Pro_75_Bold.otf"
     )
-    font = ImageFont.truetype(str(font_path), size=121)
+    font_size = max(1, int(min(AVATAR_SIZE) * AVATAR_FONT_SCALE))
+    font = ImageFont.truetype(str(font_path), size=font_size)
     letter = name.strip()[:1].upper()
 
     ImageDraw.Draw(image).text(
-        (128, 128),
+        AVATAR_ANCHOR,
         letter,
         font=font,
         fill="SteelBlue",

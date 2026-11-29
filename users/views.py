@@ -1,4 +1,4 @@
-from django.contrib.auth import logout
+from django.contrib.auth import get_user_model, logout
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.shortcuts import redirect
@@ -8,7 +8,8 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from team_finder.constants import PAGE_SIZE
 from users.forms import LoginForm, ProfileForm, UserCreationForm
-from users.models import User
+
+User = get_user_model()
 
 
 class RegisterView(CreateView):
