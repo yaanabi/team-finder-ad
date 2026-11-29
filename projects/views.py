@@ -1,4 +1,5 @@
 import json
+from http import HTTPStatus
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
@@ -10,16 +11,18 @@ from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from team_finder.constants import PAGE_SIZE, SKILL_SUGGESTIONS_LIMIT
+
 from .forms import ProjectForm, SkillAddForm
 from .models import Project, Skill
 
 
 class ProjectListView(ListView):
-    """Просмотр списка проектов"""
+    """Просмотр списка проектов."""
+
     model = Project
     template_name = "projects/project_list.html"
-    context_object_name = "projects"
-    paginate_by = 12
+    paginate_by = PAGE_SIZE
 
     def get_queryset(self):
         # от n+1 в шаблонах
@@ -39,16 +42,13 @@ class ProjectListView(ListView):
         return context
 
 
-# Иногда у меня падала ошибка с csrf токеном, т.к POST запросы в js отправляются и ожидают токен
-# поэтому на всякий всегда буду отправлять csrf token
-# через ensure_csrf_cookie в project-detail чтобы ошибки не было
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class ProjectDetailView(DetailView):
-    """Просмотр карточки проекта"""
+    """Просмотр карточки проекта."""
 
     model = Project
     template_name = "projects/project-details.html"
-    context_object_name = "project"
+    pk_url_kwarg = "project_id"
 
     def get_queryset(self):
         # от n+1 в шаблонах
@@ -61,7 +61,7 @@ class ProjectDetailView(DetailView):
 
 
 class ProjectCreateView(LoginRequiredMixin, CreateView):
-    """Создание проекта"""
+    """Создание проекта."""
 
     form_class = ProjectForm
     template_name = "projects/create-project.html"
@@ -76,53 +76,55 @@ class ProjectCreateView(LoginRequiredMixin, CreateView):
         return response
 
     def get_success_url(self):
-        return reverse("projects:detail", kwargs={"pk": self.object.pk})
+        return reverse("projects:detail", kwargs={"project_id": self.object.pk})
 
 
 class ProjectUpdateView(LoginRequiredMixin, UpdateView):
-    """Редактирование проекта"""
+    """Редактирование проекта."""
 
     form_class = ProjectForm
     template_name = "projects/create-project.html"
     extra_context = {"is_edit": True}
+    pk_url_kwarg = "project_id"
 
     def get_queryset(self):
         # Возвращаю только проекты владельцем которых является пользователь
         return Project.objects.filter(owner=self.request.user)
 
     def get_success_url(self):
-        return reverse("projects:detail", kwargs={"pk": self.object.pk})
+        return reverse("projects:detail", kwargs={"project_id": self.object.pk})
 
 
 class JsonLoginRequiredMixin(LoginRequiredMixin):
+    """Проверка авторизации для запросов, ожидающих JSON.
+
+    Возвращает ошибку в формате JSON вместо перенаправления на страницу входа.
     """
-    переопределенный LoginRequiredMixin который возвращает ответ в json формате
-    Нужен т.к дефолтный LoginRequiredMixin перенаправляет на страницу входа,
-    а для запросов отправленных из js нужен ответ в формате json
-    """
+
     def handle_no_permission(self):
         return JsonResponse(
-            {"status": "error", "error": "Необходимо войти в аккаунт."}, status=403,
+            {"status": "error", "error": "Необходимо войти в аккаунт."},
+            status=HTTPStatus.FORBIDDEN,
         )
 
 
 class ProjectCompleteView(JsonLoginRequiredMixin, View):
-    """View для закрытия проекта"""
+    """Завершение проекта."""
 
     http_method_names = ["post"]
 
     @transaction.atomic
-    def post(self, request, pk):
+    def post(self, request, project_id):
         # select for update чтобы не было гонки между двумя одновременными запросами
-        project = get_object_or_404(Project.objects.select_for_update(), pk=pk)
+        project = get_object_or_404(Project.objects.select_for_update(), pk=project_id)
         if project.owner_id != request.user.pk:
             return JsonResponse(
                 {"status": "error", "error": "Завершить проект может только автор."},
-                status=403,
+                status=HTTPStatus.FORBIDDEN,
             )
         if project.status != Project.ProjectStatuses.OPEN:
             return JsonResponse(
-                {"status": "error", "error": "Проект уже закрыт."}, status=400,
+                {"status": "error", "error": "Проект уже закрыт."}, status=HTTPStatus.BAD_REQUEST,
             )
         project.status = Project.ProjectStatuses.CLOSED
         project.save(update_fields=["status"])
@@ -130,17 +132,18 @@ class ProjectCompleteView(JsonLoginRequiredMixin, View):
 
 
 class ProjectParticipationView(JsonLoginRequiredMixin, View):
-    """View для добавления/удаления пользователя как участника проекта"""
+    """Управление участием пользователя в проекте."""
+
     http_method_names = ["post"]
 
     @transaction.atomic
-    def post(self, request, pk):
+    def post(self, request, project_id):
         # select for update чтобы не было гонки между двумя одновременными запросами
-        project = get_object_or_404(Project.objects.select_for_update(), pk=pk)
+        project = get_object_or_404(Project.objects.select_for_update(), pk=project_id)
         if project.owner_id == request.user.pk:
             return JsonResponse(
                 {"status": "error", "error": "Автор остаётся участником проекта."},
-                status=403,
+                status=HTTPStatus.FORBIDDEN,
             )
         is_participant = project.participants.filter(pk=request.user.pk).exists()
         if is_participant:
@@ -162,7 +165,7 @@ class SkillListView(View):
         skills = (
             Skill.objects.filter(
                 name__istartswith=skill_name
-            ).values("id", "name")[:10]
+            ).values("id", "name")[:SKILL_SUGGESTIONS_LIMIT]
         )
         return JsonResponse(list(skills), safe=False)
 
@@ -173,13 +176,13 @@ class ProjectSkillAddView(JsonLoginRequiredMixin, View):
     http_method_names = ["post"]
 
     @transaction.atomic
-    def post(self, request, pk):
+    def post(self, request, project_id):
         # for update тут для избежания гонки при добавлении навыка
         # джанго в m2m не добавляет конечно связь если она уже есть, но мне надо возвращать
         # added в ответе, пришлось добавить блокировку
         project = get_object_or_404(
             Project.objects.select_for_update(),
-            pk=pk,
+            pk=project_id,
         )
 
         if project.owner_id != request.user.pk:
@@ -188,7 +191,7 @@ class ProjectSkillAddView(JsonLoginRequiredMixin, View):
                     "status": "error",
                     "error": "Изменять навыки может только автор проекта.",
                 },
-                status=403,
+                status=HTTPStatus.FORBIDDEN,
             )
 
         try:
@@ -196,20 +199,20 @@ class ProjectSkillAddView(JsonLoginRequiredMixin, View):
         except ValueError:
             return JsonResponse(
                 {"status": "error", "error": "Некорректный JSON."},
-                status=400,
+                status=HTTPStatus.BAD_REQUEST,
             )
 
         if not isinstance(data, dict):
             return JsonResponse(
                 {"status": "error", "error": "Ожидается JSON-объект."},
-                status=400,
+                status=HTTPStatus.BAD_REQUEST,
             )
 
         form = SkillAddForm(data)
         if not form.is_valid():
             return JsonResponse(
                 {"status": "error", "errors": form.errors},
-                status=400,
+                status=HTTPStatus.BAD_REQUEST,
             )
 
         skill_id = form.cleaned_data["skill_id"]
@@ -239,12 +242,12 @@ class ProjectSkillRemoveView(JsonLoginRequiredMixin, View):
     http_method_names = ["post"]
 
     @transaction.atomic
-    def post(self, request, pk, skill_id):
-        project = get_object_or_404(Project.objects.select_for_update(), pk=pk)
+    def post(self, request, project_id, skill_id):
+        project = get_object_or_404(Project.objects.select_for_update(), pk=project_id)
         if project.owner_id != request.user.pk:
             return JsonResponse(
                 {"status": "error", "error": "Изменять навыки может только автор проекта."},
-                status=403,
+                status=HTTPStatus.FORBIDDEN,
             )
         skill = get_object_or_404(project.skills, pk=skill_id)
         project.skills.remove(skill)

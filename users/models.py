@@ -10,7 +10,8 @@ from team_finder.validators import validate_github_url
 
 
 class UserManager(BaseUserManager):
-    """Менеджер для создания пользователей через email"""
+    """Менеджер для создания пользователей через email."""
+
     def create_user(self, email, password=None, **extra_fields):
         user = self.model(email=self.normalize_email(email), **extra_fields)
         user.set_password(password)

@@ -12,7 +12,7 @@
 <div class="project-container">
     <div class="project-header">
         <h2 class="project-title">Актуальные проекты</h2>
-        {% if projects %}
+        {% if project_list %}
             <a href="/projects/create-project" class="black-button">+ Создать проект</a>
         {% endif %}
     </div>
@@ -36,7 +36,7 @@
     </div>
 
     <div class="projects-grid">
-        {% for project in projects %}
+        {% for project in project_list %}
         {% include 'includes/project-card.html' %}
         {% empty %}
         {% include 'includes/empty-project-card.html' with empty_title="Пока нет проектов" empty_message="Создавайте проекты и делитесь ими с другими пользователями!" button_link="/projects/create-project" button_text="+ Создать проект" %}

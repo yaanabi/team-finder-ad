@@ -6,6 +6,8 @@ from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from team_finder.constants import PAGE_SIZE
+
 from .forms import LoginForm, ProfileForm, UserCreationForm
 from .models import User
 
@@ -17,7 +19,7 @@ class RegisterView(CreateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            return redirect("users:detail", pk=request.user.pk)
+            return redirect("users:detail", user_id=request.user.pk)
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -46,13 +48,14 @@ class UserListView(ListView):
     template_name = "users/participants.html"
     context_object_name = "participants"
     ordering = ("-date_joined", "-id")
-    paginate_by = 12
+    paginate_by = PAGE_SIZE
 
 
 class UserDetailView(DetailView):
     model = User
     template_name = "users/user-details.html"
     context_object_name = "user"
+    pk_url_kwarg = "user_id"
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related("owned_projects__participants")
@@ -66,11 +69,11 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return self.request.user
 
     def get_success_url(self):
-        return reverse("users:detail", kwargs={"pk": self.object.pk})
+        return reverse("users:detail", kwargs={"user_id": self.object.pk})
 
 
 class UserPasswordChangeView(PasswordChangeView):
     template_name = "users/change_password.html"
 
     def get_success_url(self):
-        return reverse("users:detail", kwargs={"pk": self.request.user.pk})
+        return reverse("users:detail", kwargs={"user_id": self.request.user.pk})

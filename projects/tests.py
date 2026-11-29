@@ -1,6 +1,10 @@
+from http import HTTPStatus
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+
+from team_finder.constants import SKILL_SUGGESTIONS_LIMIT
 
 from .models import Project, Skill
 
@@ -57,7 +61,7 @@ class ProjectTests(TestCase):
         # После создания должно редиректить в карточку проекта
         self.assertRedirects(
             response,
-            reverse("projects:detail", kwargs={"pk": project.pk}),
+            reverse("projects:detail", kwargs={"project_id": project.pk}),
             fetch_redirect_response=False,
         )
 
@@ -67,7 +71,7 @@ class ProjectTests(TestCase):
             {"name": "asd"},
         )
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
         self.assertFalse(
             Project.objects.filter(name="asd").exists()
         )
@@ -90,7 +94,7 @@ class ProjectTests(TestCase):
         self.assertEqual(self.project.description, "asd")
         self.assertRedirects(
             response,
-            reverse("projects:detail", kwargs={"pk": self.project.pk}),
+            reverse("projects:detail", kwargs={"project_id": self.project.pk}),
             fetch_redirect_response=False,
         )
 
@@ -104,7 +108,7 @@ class ProjectTests(TestCase):
 
         self.project.refresh_from_db()
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
         self.assertEqual(self.project.name, "Тестовый проект")
 
     def test_complete_project(self):
@@ -116,7 +120,7 @@ class ProjectTests(TestCase):
 
         self.project.refresh_from_db()
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertEqual(response.json()["status"], "ok")
         self.assertEqual(
             self.project.status,
@@ -132,7 +136,7 @@ class ProjectTests(TestCase):
 
         self.project.refresh_from_db()
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
         self.assertEqual(
             self.project.status,
             Project.ProjectStatuses.OPEN,
@@ -146,7 +150,7 @@ class ProjectTests(TestCase):
 
         response = self.client.post(url)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertTrue(response.json()["participant"])
         self.assertEqual(response.json()["participants_count"], 2)
         self.assertTrue(
@@ -155,7 +159,7 @@ class ProjectTests(TestCase):
 
         response = self.client.post(url)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertFalse(response.json()["participant"])
         self.assertEqual(response.json()["participants_count"], 1)
         self.assertFalse(
@@ -164,25 +168,25 @@ class ProjectTests(TestCase):
 
     def test_skill_search(self):
         skills = []
-        for number in range(10, -1, -1):
+        for number in range(SKILL_SUGGESTIONS_LIMIT, -1, -1):
             skill = Skill.objects.create(name=f"Python {number:02}")
             skills.append({"id": skill.pk, "name": skill.name})
         Skill.objects.create(name="Django")
 
         response = self.client.get(reverse("projects:skills"), {"q": "python"})
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), list(reversed(skills))[:10])
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertEqual(response.json(), list(reversed(skills))[:SKILL_SUGGESTIONS_LIMIT])
 
     def test_add_skill_to_project(self):
         self.client.force_login(self.owner)
-        url = reverse("projects:skill_add", kwargs={"pk": self.project.pk})
+        url = reverse("projects:skill_add", kwargs={"project_id": self.project.pk})
 
         response = self.client.post(
             url, {"name": "Python"}, content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         skill = Skill.objects.get(name="Python")
         self.assertEqual(response.json()["skill_id"], skill.pk)
         self.assertTrue(response.json()["created"])
@@ -193,7 +197,7 @@ class ProjectTests(TestCase):
             url, {"skill_id": skill.pk}, content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertFalse(response.json()["created"])
         self.assertFalse(response.json()["added"])
         self.assertEqual(Skill.objects.filter(name="Python").count(), 1)
@@ -207,11 +211,11 @@ class ProjectTests(TestCase):
         response = self.client.post(
             reverse(
                 "projects:skill_remove",
-                kwargs={"pk": self.project.pk, "skill_id": skill.pk},
+                kwargs={"project_id": self.project.pk, "skill_id": skill.pk},
             ),
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertFalse(self.project.skills.filter(pk=skill.pk).exists())
         self.assertTrue(Skill.objects.filter(pk=skill.pk).exists())
 
@@ -221,23 +225,23 @@ class ProjectTests(TestCase):
         self.project.skills.add(skill)
 
         response = self.client.post(
-            reverse("projects:skill_add", kwargs={"pk": self.project.pk}),
+            reverse("projects:skill_add", kwargs={"project_id": self.project.pk}),
             {"name": "Rust"},
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
         self.assertFalse(Skill.objects.filter(name="Rust").exists())
         self.assertQuerySetEqual(self.project.skills.all(), [skill])
 
         response = self.client.post(
             reverse(
                 "projects:skill_remove",
-                kwargs={"pk": self.project.pk, "skill_id": skill.pk},
+                kwargs={"project_id": self.project.pk, "skill_id": skill.pk},
             ),
         )
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
         self.assertQuerySetEqual(self.project.skills.all(), [skill])
         self.assertTrue(Skill.objects.filter(pk=skill.pk).exists())
 
@@ -249,6 +253,6 @@ class ProjectTests(TestCase):
 
         response = self.client.get(reverse("projects:list"), {"skill": "Python"})
 
-        self.assertEqual(response.status_code, 200)
-        self.assertQuerySetEqual(response.context["projects"], [self.project])
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertQuerySetEqual(response.context["project_list"], [self.project])
         self.assertEqual(response.context["active_skill"], "Python")
